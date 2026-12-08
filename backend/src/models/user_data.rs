@@ -255,6 +255,8 @@ pub struct StreamingProvider {
     pub nzbget_config: Option<Value>,
     #[serde(default, rename = "ndc", alias = "nzbdav_config", skip_serializing)]
     pub nzbdav_config: Option<Value>,
+    #[serde(default, rename = "amc", alias = "altmount_config", skip_serializing)]
+    pub altmount_config: Option<Value>,
     #[serde(default, rename = "enc", alias = "easynews_config", skip_serializing)]
     pub easynews_config: Option<Value>,
     #[serde(default, rename = "u", alias = "url", skip_serializing)]

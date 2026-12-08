@@ -33,6 +33,7 @@ import type {
   SABnzbdConfig,
   NZBGetConfig,
   NzbDAVConfig,
+  AltMountConfig,
   EasynewsConfig,
   StreamingProviderConfigType,
 } from './types'
@@ -222,6 +223,11 @@ function SingleProviderEditor({
       wpw: '',
     }
     onUpdate({ ndc: { ...currentNdc, ...updates } })
+  }
+
+  const updateAltMountConfig = (updates: Partial<AltMountConfig>) => {
+    const currentAmc = provider.amc || { u: '', ak: '', cat: '' }
+    onUpdate({ amc: { ...currentAmc, ...updates } })
   }
 
   const updateEasynewsConfig = (updates: Partial<EasynewsConfig>) => {
@@ -546,6 +552,7 @@ function SingleProviderEditor({
                   stsn: undefined,
                   qbc: undefined,
                   ndc: undefined,
+                  amc: undefined,
                 })
               }}
             >
@@ -1252,6 +1259,60 @@ function SingleProviderEditor({
             </Accordion>
           )}
 
+          {/* AltMount Config */}
+          {selectedProvider?.needsAltMountConfig && (
+            <Accordion type="single" collapsible className="w-full" defaultValue="altmount">
+              <AccordionItem value="altmount">
+                <AccordionTrigger>AltMount Configuration</AccordionTrigger>
+                <AccordionContent className="space-y-4 pt-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>AltMount URL</Label>
+                      <Input
+                        value={provider.amc?.u || ''}
+                        onChange={(e) => updateAltMountConfig({ u: e.target.value })}
+                        placeholder="http://192.168.1.100:8080"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>API Key</Label>
+                      <div className="relative">
+                        <Input
+                          type={showToken ? 'text' : 'password'}
+                          value={provider.amc?.ak || ''}
+                          onChange={(e) => updateAltMountConfig({ ak: e.target.value })}
+                          placeholder="AltMount API Key"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-0 top-0 h-full px-3"
+                          onClick={() => setShowToken(!showToken)}
+                        >
+                          {showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Category</Label>
+                      <Input
+                        value={provider.amc?.cat || ''}
+                        onChange={(e) => updateAltMountConfig({ cat: e.target.value })}
+                        placeholder="Automatic (movies / tv)"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    AltMount streams releases straight from Usenet without downloading them first. The URL must be
+                    reachable from this MediaFusion server; playback links come from AltMount&apos;s own Stremio base
+                    URL (AltMount Settings → Stremio), so set that to an address your players can open.
+                  </p>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          )}
+
           {/* Easynews Config */}
           {selectedProvider?.needsEasynewsConfig && (
             <Accordion type="single" collapsible className="w-full" defaultValue="easynews">
@@ -1304,6 +1365,7 @@ function SingleProviderEditor({
             selectedProvider.value !== 'sabnzbd' &&
             selectedProvider.value !== 'nzbget' &&
             selectedProvider.value !== 'nzbdav' &&
+            selectedProvider.value !== 'altmount' &&
             selectedProvider.value !== 'easynews' && (
               <div className="space-y-3 pt-2 border-t">
                 <p className="text-sm font-medium">Provider Options</p>

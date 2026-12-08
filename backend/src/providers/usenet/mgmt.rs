@@ -9,7 +9,7 @@ use super::{
         API_KEY_KEYS, PASSWORD_KEYS, URL_KEYS, USERNAME_KEYS, WEBDAV_PASS_KEYS, WEBDAV_URL_KEYS,
         WEBDAV_USER_KEYS, str_field,
     },
-    easynews, nzbdav, torbox,
+    altmount, easynews, nzbdav, torbox,
 };
 
 pub async fn validate_sabnzbd(http: &Client, config: &Value) -> Result<(), ProviderError> {
@@ -116,6 +116,10 @@ pub async fn list_downloaded_usenet_names(
                 Vec::new()
             }
         }
+        "altmount" => match provider.altmount_config.as_ref() {
+            Some(cfg) => altmount::list_downloaded_names(http, cfg).await,
+            None => Vec::new(),
+        },
         "easynews" => Vec::new(),
         _ => Vec::new(),
     }
@@ -224,6 +228,13 @@ pub async fn delete_all_usenet(
                 .ok_or_else(|| ProviderError::api("NzbDAV not configured", "invalid_config.mp4"))?;
             nzbdav::delete_all(http, cfg).await
         }
+        "altmount" => {
+            let cfg = provider
+                .altmount_config
+                .as_ref()
+                .ok_or_else(|| ProviderError::api("AltMount not configured", "invalid_config.mp4"))?;
+            altmount::delete_all(http, cfg).await
+        }
         "easynews" => Ok(()),
         other => Err(ProviderError::api(
             format!("Usenet delete-all not supported for '{other}'"),
@@ -316,6 +327,10 @@ pub async fn update_usenet_cache_status(
                 std::collections::HashMap::new()
             }
         }
+        "altmount" => match provider.altmount_config.as_ref() {
+            Some(cfg) => altmount::update_cache_status(http, cfg, stream_names).await,
+            None => std::collections::HashMap::new(),
+        },
         "easynews" => std::collections::HashMap::new(),
         _ => std::collections::HashMap::new(),
     }

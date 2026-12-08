@@ -305,6 +305,17 @@ async fn validate_one(
                 }
             }
         }
+        "altmount" => {
+            let Some(cfg) = provider.altmount_config.as_ref() else {
+                return ValidationResult::error("AltMount configuration is missing");
+            };
+            match super::usenet::altmount::validate_credentials(http, cfg).await {
+                Ok(()) => ValidationResult::success(),
+                Err(e) => {
+                    ValidationResult::error(format!("Failed to validate AltMount credentials: {e}"))
+                }
+            }
+        }
         "easynews" => {
             let cfg = match provider.easynews_config.as_ref() {
                 Some(c) => c,

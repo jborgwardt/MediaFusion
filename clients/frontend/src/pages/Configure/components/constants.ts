@@ -15,6 +15,7 @@ interface StreamingProviderOption {
   needsSABnzbdConfig?: boolean
   needsNZBGetConfig?: boolean
   needsNzbDAVConfig?: boolean
+  needsAltMountConfig?: boolean
   needsEasynewsConfig?: boolean
   hasOAuth?: boolean
   hasStoreSelect?: boolean
@@ -47,6 +48,7 @@ export const STREAMING_PROVIDERS: StreamingProviderOption[] = [
   { value: 'sabnzbd', label: 'SABnzbd + WebDAV', icon: '📰', type: 'Usenet', needsSABnzbdConfig: true },
   { value: 'nzbget', label: 'NZBGet + WebDAV', icon: '📰', type: 'Usenet', needsNZBGetConfig: true },
   { value: 'nzbdav', label: 'NzbDAV', icon: '📰', type: 'Usenet', needsNzbDAVConfig: true },
+  { value: 'altmount', label: 'AltMount', icon: '📰', type: 'Usenet', needsAltMountConfig: true },
   { value: 'easynews', label: 'Easynews', icon: '📡', type: 'Usenet', needsEasynewsConfig: true },
   { value: 'stremio_nntp', label: 'Stremio NNTP (v5 Desktop)', icon: '📡', type: 'Usenet' },
 ]

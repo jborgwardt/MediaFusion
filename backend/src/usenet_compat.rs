@@ -18,7 +18,7 @@ use crate::models::user_data::{StreamingProvider, UserData};
 const EXCLUSIVE_SOURCE_MARKERS: &[(&str, &[&str])] =
     &[("easynews", &["easynews"]), ("torbox", &["torbox"])];
 
-const STRICT_INDEXER_BOUND_PROVIDERS: &[&str] = &["sabnzbd", "nzbget", "nzbdav", "stremio_nntp"];
+const STRICT_INDEXER_BOUND_PROVIDERS: &[&str] = &["sabnzbd", "nzbget", "nzbdav", "altmount", "stremio_nntp"];
 
 const PUBLIC_USENET_SOURCE_KEYS: &[&str] = &["binsearch", "nzbindex"];
 const PUBLIC_USENET_HOSTS: &[&str] = &[

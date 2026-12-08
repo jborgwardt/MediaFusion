@@ -34,7 +34,7 @@ use crate::{
     models::user_data::{StreamingProvider, UserData},
     providers::{
         self,
-        usenet::{cache, debrider, easynews, nzb_url, nzbdav, nzbget, sabnzbd, torbox},
+        usenet::{altmount, cache, debrider, easynews, nzb_url, nzbdav, nzbget, sabnzbd, torbox},
     },
     routes::{playback::playback_redirect, playback_dedup},
     state::AppState,
@@ -542,6 +542,26 @@ async fn dispatch(
                 )),
             }
         }
+        "altmount" => match provider_cfg.and_then(|p| p.altmount_config.as_ref()) {
+            Some(cfg) => {
+                altmount::get_url(
+                    http,
+                    cfg,
+                    submission_url,
+                    fallback_url,
+                    name,
+                    filename,
+                    season,
+                    episode,
+                    air_date_ref,
+                )
+                .await
+            }
+            None => Err(providers::ProviderError::api(
+                "altmount: no config found in user profile",
+                "invalid_config.mp4",
+            )),
+        },
         "nzbget" => {
             let raw = provider_cfg.and_then(|p| p.nzbget_config.as_ref());
             match raw {

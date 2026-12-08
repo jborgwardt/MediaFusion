@@ -314,7 +314,7 @@ export function UsenetSettings({ config, onChange }: UsenetSettingsProps) {
               <Newspaper className="h-4 w-4" />
               <AlertDescription>
                 To use Usenet streams, configure a Usenet-capable provider in the Provider tab (TorBox, Debrider,
-                SABnzbd, NZBGet, NzbDAV, or Easynews). Newznab indexers below add private indexers and API-keyed NZB
+                SABnzbd, NZBGet, NzbDAV, AltMount, or Easynews). Newznab indexers below add private indexers and API-keyed NZB
                 URLs; this instance may also discover NZBs via built-in public Usenet indexers when enabled by the
                 operator. For on-demand catalog scraping, enable Live Search Streams (lss) in your profile settings.
               </AlertDescription>

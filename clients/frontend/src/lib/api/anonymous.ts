@@ -55,6 +55,12 @@ export interface NzbDAVConfigType {
   wpw?: string // webdav_password
 }
 
+export interface AltMountConfigType {
+  u: string // url
+  ak: string // api_key
+  cat?: string // category
+}
+
 export interface EasynewsConfigType {
   un: string // username
   pw: string // password
@@ -74,6 +80,7 @@ export interface StreamingProviderConfigType {
   sbc?: SABnzbdConfigType // sabnzbd_config
   ngc?: NZBGetConfigType // nzbget_config
   ndc?: NzbDAVConfigType // nzbdav_config
+  amc?: AltMountConfigType // altmount_config
   enc?: EasynewsConfigType // easynews_config
   pr?: number // priority
   en?: boolean // enabled
@@ -290,6 +297,7 @@ export interface StreamingProviderPayload {
   sabnzbd_config?: SABnzbdConfigPayload | null
   nzbget_config?: NZBGetConfigPayload | null
   nzbdav_config?: NzbDAVConfigPayload | null
+  altmount_config?: AltMountConfigPayload | null
   easynews_config?: EasynewsConfigPayload | null
   priority?: number
   enabled?: boolean
@@ -330,6 +338,12 @@ export interface NZBGetConfigPayload {
   webdav_username?: string
   webdav_password?: string
   webdav_downloads_path?: string
+}
+
+export interface AltMountConfigPayload {
+  url?: string
+  api_key?: string
+  category?: string
 }
 
 export interface NzbDAVConfigPayload {
@@ -502,6 +516,15 @@ function mapNzbDAVConfig(config?: NzbDAVConfigType): NzbDAVConfigPayload | null 
   }
 }
 
+function mapAltMountConfig(config?: AltMountConfigType): AltMountConfigPayload | null {
+  if (!config) return null
+  return {
+    url: config.u,
+    api_key: config.ak,
+    category: config.cat || undefined,
+  }
+}
+
 function mapEasynewsConfig(config?: EasynewsConfigType): EasynewsConfigPayload | null {
   if (!config) return null
   return {
@@ -526,6 +549,7 @@ function mapStreamingProvider(provider: StreamingProviderConfigType): StreamingP
     sabnzbd_config: mapSABnzbdConfig(provider.sbc),
     nzbget_config: mapNZBGetConfig(provider.ngc),
     nzbdav_config: mapNzbDAVConfig(provider.ndc),
+    altmount_config: mapAltMountConfig(provider.amc),
     easynews_config: mapEasynewsConfig(provider.enc),
     priority: provider.pr ?? 0,
     enabled: provider.en ?? true,

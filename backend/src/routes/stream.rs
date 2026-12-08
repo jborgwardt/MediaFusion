@@ -55,6 +55,7 @@ pub(crate) const USENET_CAPABLE: &[&str] = &[
     "sabnzbd",
     "nzbget",
     "nzbdav",
+    "altmount",
     "easynews",
     "stremio_nntp",
 ];

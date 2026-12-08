@@ -179,6 +179,8 @@ pub fn merge_secrets(config: &mut Value, secrets: &Value) {
                     "qbittorrent_config",
                     "ndc",
                     "nzbdav_config",
+                    "amc",
+                    "altmount_config",
                     "sbc",
                     "sabnzbd_config",
                     "ngc",
