@@ -21,8 +21,10 @@ use crate::providers::{
 
 use super::config_fields::{API_KEY_KEYS, CATEGORY_KEYS, URL_KEYS, str_field};
 
-/// Seconds AltMount may spend importing before it answers.
-const IMPORT_TIMEOUT_SECS: u64 = 300;
+/// Seconds AltMount may spend importing before it answers. MediaFusion gives a
+/// whole playback resolve 90 s (`playback_dedup::HOLDER_RESOLVE_TIMEOUT_SECS`),
+/// so stay well inside it; AltMount answers as soon as the file is streamable.
+const IMPORT_TIMEOUT_SECS: u64 = 70;
 
 /// reqwest errors include the request URL, which carries `apikey=` for the
 /// SABnzbd-compatible API. Strip it so keys never reach logs or the UI.
@@ -79,6 +81,15 @@ fn base_form(category: &str, dkey: &str, season: i32, episode: i32) -> reqwest::
     form
 }
 
+/// A failed `/api/nzb/streams` call. `retry_upload` is true only when AltMount
+/// could not obtain the NZB itself (HTTP 400 "Failed to fetch NZB from URL",
+/// or it was unreachable); a release AltMount fetched but could not import
+/// would just fail again, so it is not retried.
+struct PostError {
+    retry_upload: bool,
+    err: ProviderError,
+}
+
 /// One stream entry from `/api/nzb/streams`.
 struct AltStream {
     url: String,
@@ -90,15 +101,18 @@ async fn post_streams(
     base: &str,
     api_key: &str,
     form: reqwest::multipart::Form,
-) -> Result<Vec<AltStream>, ProviderError> {
+) -> Result<Vec<AltStream>, PostError> {
     let resp = http
         .post(format!("{base}/api/nzb/streams"))
         .header("X-Api-Key", api_key)
         .multipart(form)
-        .timeout(Duration::from_secs(IMPORT_TIMEOUT_SECS + 30))
+        .timeout(Duration::from_secs(IMPORT_TIMEOUT_SECS + 10))
         .send()
         .await
-        .map_err(no_url)?;
+        .map_err(|e| PostError {
+            retry_upload: !e.is_timeout(),
+            err: no_url(e),
+        })?;
     let status = resp.status();
     let body: Value = resp.json().await.unwrap_or(Value::Null);
     if !status.is_success() {
@@ -119,12 +133,15 @@ async fn post_streams(
             404 => "invalid_config.mp4",
             _ => "usenet_transfer_error.mp4",
         };
-        return Err(ProviderError::api(
-            format!("AltMount: HTTP {status}: {msg} {details}")
-                .trim()
-                .to_string(),
-            video,
-        ));
+        return Err(PostError {
+            retry_upload: status.as_u16() == 400,
+            err: ProviderError::api(
+                format!("AltMount: HTTP {status}: {msg} {details}")
+                    .trim()
+                    .to_string(),
+                video,
+            ),
+        });
     }
     let streams: Vec<AltStream> = body
         .get("streams")
@@ -145,10 +162,13 @@ async fn post_streams(
         })
         .unwrap_or_default();
     if streams.is_empty() {
-        return Err(ProviderError::api(
-            "AltMount: no playable video in this release",
-            "no_video_file_found.mp4",
-        ));
+        return Err(PostError {
+            retry_upload: false,
+            err: ProviderError::api(
+                "AltMount: no playable video in this release",
+                "no_video_file_found.mp4",
+            ),
+        });
     }
     Ok(streams)
 }
@@ -200,10 +220,13 @@ pub async fn get_url(
     } else {
         fallback_url
     };
-    let mut result = Err(ProviderError::api(
-        "AltMount: no NZB URL available",
-        "usenet_transfer_error.mp4",
-    ));
+    let mut result = Err(PostError {
+        retry_upload: true,
+        err: ProviderError::api(
+            "AltMount: no NZB URL available",
+            "usenet_transfer_error.mp4",
+        ),
+    });
     if !nzb_url.is_empty() {
         let form =
             base_form(&category, &dkey, season, episode).text("nzb_url", nzb_url.to_string());
@@ -212,16 +235,13 @@ pub async fn get_url(
 
     // Attempt 2: download the NZB here and upload it (indexers that need our auth/UA).
     if let Err(ref e) = result
+        && e.retry_upload
         && !fallback_url.is_empty()
-        && !matches!(
-            e,
-            ProviderError::Api {
-                video_file: "invalid_credentials.mp4" | "no_video_file_found.mp4",
-                ..
-            }
-        )
     {
-        tracing::debug!("AltMount: nzb_url attempt failed ({e}), uploading NZB file instead");
+        tracing::debug!(
+            "AltMount: could not fetch NZB by URL ({}), uploading NZB file instead",
+            e.err
+        );
         let bytes = super::fetch_nzb_bytes(http, fallback_url).await?;
         let part = reqwest::multipart::Part::bytes(bytes)
             .file_name(nzb_file_name(stream_name))
@@ -231,7 +251,7 @@ pub async fn get_url(
         result = post_streams(http, &base, api_key, form).await;
     }
 
-    let streams = result?;
+    let streams = result.map_err(|e| e.err)?;
     let files: Vec<FileEntry> = streams
         .iter()
         .enumerate()
