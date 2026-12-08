@@ -385,6 +385,26 @@ fn extract_link_id(link: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// Newznab `<guid isPermaLink="true">` is the release's details page URL
+/// (e.g. `https://indexer/details/<id>`); `t=get` needs only the trailing id.
+/// Passing the whole URL makes indexers answer with an `<error>` document.
+fn guid_download_id(guid: &str) -> String {
+    match url::Url::parse(guid) {
+        Ok(u) if matches!(u.scheme(), "http" | "https") => u
+            .query_pairs()
+            .find(|(k, _)| k == "id" || k == "guid")
+            .map(|(_, v)| v.into_owned())
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                u.path_segments()
+                    .and_then(|mut segs| segs.rfind(|seg| !seg.is_empty()))
+                    .map(|seg| seg.trim_end_matches(".nzb").to_string())
+            })
+            .unwrap_or_else(|| guid.to_string()),
+        _ => guid.to_string(),
+    }
+}
+
 fn build_download_url(api_url: &str, download_id: &str) -> Option<String> {
     sanitize_nzb_url(&format!(
         "{api_url}?t=get&id={}",
@@ -416,7 +436,13 @@ fn finalize_item(
         .link
         .as_deref()
         .and_then(extract_link_id)
-        .unwrap_or_else(|| guid.to_string());
+        .unwrap_or_else(|| guid_download_id(guid));
+    // Some indexers (Tabula Rasa) put `<id>.nzb` in the link, but `t=get` 404s with the suffix.
+    let download_id = download_id
+        .strip_suffix(".nzb")
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or(download_id);
 
     let nzb_url = build_download_url(api_url, &download_id).or_else(|| {
         item.enclosure_url
@@ -450,6 +476,17 @@ fn finalize_item(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guid_download_id_uses_details_id() {
+        assert_eq!(
+            guid_download_id("https://drunkenslug.com/details/57d5ca45a59978442cc7"),
+            "57d5ca45a59978442cc7"
+        );
+        assert_eq!(guid_download_id("https://x.test/details/abc/"), "abc");
+        assert_eq!(guid_download_id("https://x.test/rss?id=42"), "42");
+        assert_eq!(guid_download_id("57d5ca45"), "57d5ca45");
+    }
 
     #[test]
     fn build_api_url_appends_api_when_missing() {

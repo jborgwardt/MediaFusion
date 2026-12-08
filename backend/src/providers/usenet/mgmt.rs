@@ -5,11 +5,12 @@ use serde_json::Value;
 use crate::providers::ProviderError;
 
 use super::{
+    altmount,
     config_fields::{
         API_KEY_KEYS, PASSWORD_KEYS, URL_KEYS, USERNAME_KEYS, WEBDAV_PASS_KEYS, WEBDAV_URL_KEYS,
         WEBDAV_USER_KEYS, str_field,
     },
-    altmount, easynews, nzbdav, torbox,
+    easynews, nzbdav, torbox,
 };
 
 pub async fn validate_sabnzbd(http: &Client, config: &Value) -> Result<(), ProviderError> {
@@ -229,10 +230,9 @@ pub async fn delete_all_usenet(
             nzbdav::delete_all(http, cfg).await
         }
         "altmount" => {
-            let cfg = provider
-                .altmount_config
-                .as_ref()
-                .ok_or_else(|| ProviderError::api("AltMount not configured", "invalid_config.mp4"))?;
+            let cfg = provider.altmount_config.as_ref().ok_or_else(|| {
+                ProviderError::api("AltMount not configured", "invalid_config.mp4")
+            })?;
             altmount::delete_all(http, cfg).await
         }
         "easynews" => Ok(()),

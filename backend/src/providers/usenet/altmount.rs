@@ -24,6 +24,12 @@ use super::config_fields::{API_KEY_KEYS, CATEGORY_KEYS, URL_KEYS, str_field};
 /// Seconds AltMount may spend importing before it answers.
 const IMPORT_TIMEOUT_SECS: u64 = 300;
 
+/// reqwest errors include the request URL, which carries `apikey=` for the
+/// SABnzbd-compatible API. Strip it so keys never reach logs or the UI.
+fn no_url(e: reqwest::Error) -> ProviderError {
+    ProviderError::Http(e.without_url())
+}
+
 fn base_and_key(config: &Value) -> Result<(String, &str), ProviderError> {
     let base = str_field(config, URL_KEYS)
         .ok_or_else(|| ProviderError::api("AltMount: no url in config", "invalid_config.mp4"))?
@@ -91,17 +97,21 @@ async fn post_streams(
         .multipart(form)
         .timeout(Duration::from_secs(IMPORT_TIMEOUT_SECS + 30))
         .send()
-        .await?;
+        .await
+        .map_err(no_url)?;
     let status = resp.status();
     let body: Value = resp.json().await.unwrap_or(Value::Null);
     if !status.is_success() {
+        let err = body.get("error");
         let msg = body
             .get("message")
             .and_then(|v| v.as_str())
-            .or_else(|| body.get("error").and_then(|v| v.as_str()))
+            .or_else(|| err.and_then(|v| v.as_str()))
+            .or_else(|| err.and_then(|e| e.get("message")).and_then(|v| v.as_str()))
             .unwrap_or("request failed");
         let details = body
             .get("details")
+            .or_else(|| err.and_then(|e| e.get("details")))
             .and_then(|v| v.as_str())
             .unwrap_or_default();
         let video = match status.as_u16() {
@@ -110,7 +120,9 @@ async fn post_streams(
             _ => "usenet_transfer_error.mp4",
         };
         return Err(ProviderError::api(
-            format!("AltMount: HTTP {status}: {msg} {details}").trim().to_string(),
+            format!("AltMount: HTTP {status}: {msg} {details}")
+                .trim()
+                .to_string(),
             video,
         ));
     }
@@ -150,9 +162,11 @@ pub async fn validate_credentials(
         .get(format!("{base}/sabnzbd/api"))
         .query(&[("mode", "version"), ("apikey", api_key), ("output", "json")])
         .send()
-        .await?
+        .await
+        .map_err(no_url)?
         .json()
-        .await?;
+        .await
+        .map_err(no_url)?;
     if v.get("version").is_none() {
         return Err(ProviderError::api(
             "Failed to connect to AltMount (check URL and API key)",
@@ -191,14 +205,21 @@ pub async fn get_url(
         "usenet_transfer_error.mp4",
     ));
     if !nzb_url.is_empty() {
-        let form = base_form(&category, &dkey, season, episode).text("nzb_url", nzb_url.to_string());
+        let form =
+            base_form(&category, &dkey, season, episode).text("nzb_url", nzb_url.to_string());
         result = post_streams(http, &base, api_key, form).await;
     }
 
     // Attempt 2: download the NZB here and upload it (indexers that need our auth/UA).
     if let Err(ref e) = result
         && !fallback_url.is_empty()
-        && !matches!(e, ProviderError::Api { video_file: "invalid_credentials.mp4" | "no_video_file_found.mp4", .. })
+        && !matches!(
+            e,
+            ProviderError::Api {
+                video_file: "invalid_credentials.mp4" | "no_video_file_found.mp4",
+                ..
+            }
+        )
     {
         tracing::debug!("AltMount: nzb_url attempt failed ({e}), uploading NZB file instead");
         let bytes = super::fetch_nzb_bytes(http, fallback_url).await?;
